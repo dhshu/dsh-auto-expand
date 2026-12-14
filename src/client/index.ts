@@ -29,6 +29,7 @@
 import type { ComponentType } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { installWrappers } from './install-wrappers.ts'
+import { clearOffscreenSkip, installOffscreenSkip } from './offscreen.ts'
 import { AutoFlow } from './flow/AutoFlow.tsx'
 import { AutoAssistantNodeView } from './assistant/AutoAssistantNodeView.tsx'
 import { makeAutoToolCallTree } from './tool/AutoToolCallTree.tsx'
@@ -75,6 +76,15 @@ export function apply(ctx: Context): void {
 
   // ── 核心：渲染包裹 ──────────────────────────────────────────────────
   client.effect(() => installWrappers(client, WRAPPER_COMPONENTS), 'dsh-auto-expand: 包裹 flow、assistant-step 与 tool-call')
+
+  // ── 核心：离屏跳过布局的开关投影 ────────────────────────────────────
+  // 只依赖模块级设置快照，不依赖任何可选服务：即使 locale/configForms 缺失，
+  // 这条也要生效（默认值就是推荐值）。属性写在 `<html>` 上，样式表按它门控，
+  // 因此不需要给官方克隆的行加任何 prop。
+  client.effect(() => {
+    const dispose = installOffscreenSkip()
+    return () => { dispose(); clearOffscreenSkip() }
+  }, 'dsh-auto-expand: 离屏跳过布局')
 
   // ── 可选：设置页 ────────────────────────────────────────────────────
   client.inject(['locale', 'configForms'], (scope) => {

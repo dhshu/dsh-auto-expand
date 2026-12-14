@@ -75,3 +75,19 @@
   padding: 4px 0 4px calc(22px + var(--dsh-content-font-delta, 0px));
   min-width: 0;
 }
+
+/* ── 离屏跳过布局（0.4.2）────────────────────────────────────────────────
+   插件让本该折叠的思考正文保持展开，于是长转录里常驻大量 Markdown。它们对
+   布局与绘制的成本与**总量**成正比，与是否在屏幕上无关。
+
+   `content-visibility: auto` 让浏览器跳过离屏内容的排版与绘制，只保留
+   `contain-intrinsic-size` 给出的占位高度；靠近视口时再真正渲染。
+   `auto` 关键字会记住上一次渲染出的尺寸，因此滚回来的内容不会重新按估算值
+   排版。
+
+   门控在 `<html data-dsh-auto-expand-offscreen>` 上：属性由插件按设置投影
+   （`offscreen.ts`），默认关闭 → 未接管时行为与官方逐字一致。 */
+:global(html[data-dsh-auto-expand-offscreen='on']) .thinkBody {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}

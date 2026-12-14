@@ -4,6 +4,35 @@
 （兼容范围只由 `package.json` 的 `engines.dsh` 表达）。历史版本号与 DSH 版本
 形式上相似只是巧合，二者没有对齐关系。详见 README 的「版本策略」。
 
+## [0.4.2] — 2026-12-14
+
+### 🐛 修复
+
+- **一轮开始/结束那一帧、打开长会话时整屏停住几百毫秒到数秒**（真机反馈；0.4.1
+  的插入补间让同一处更糟，已整体回退）。
+
+  根因不是死循环，而是**峰值规模**：官方折叠容器 `DisclosureRow` 的最后一句是
+  `{open && children}`——收起 = **卸载整棵正文**。插件让本该折叠的行保持展开，
+  于是轮次关闭那一帧要同时卸载该轮所有展开正文，并且官方 motion 对每个折叠元素
+  读一次 `offsetHeight` + `getComputedStyle()` 再写内联样式（读→写→读交错，N 行
+  就是 N 次全文档布局）。代价与「同时展开的行数」成正比。
+
+  三项新设置（**都不改变「展开什么」**，默认值即推荐值，`0`/关 = 回到 0.4.0 行为）：
+
+  | 设置 | 默认 | 作用 |
+  |---|---|---|
+  | 同时展开上限 `maxExpandedRows` | 3 | 组内只保留最新 K 条已开始操作展开，给"同时展开的行数"设上界 |
+  | 收起分帧 `collapseBatchSize` | 6 | 收起方向改 rAF 分帧，每帧 K 行；展开仍在渲染期立即生效 |
+  | 离屏内容跳过布局 `offscreenSkip` | 开 | `content-visibility: auto` + `contain-intrinsic-size`，跳过屏幕外正文的排版与绘制 |
+
+  实现落点：新增 `src/client/collapse-batch.ts`（分帧调度器）与
+  `src/client/offscreen.ts`（把设置投影成 `<html data-dsh-auto-expand-offscreen>`）；
+  `collapse-timing.ts` 新增 `openWindowAnchor()`（窗口下界），`GroupOpenContext`
+  的 `latestStartedAnchorSeq` 改为语义更准的 `windowAnchorSeq`。**没有改动任何官方
+  克隆组件**，`pnpm drift` 仍为 0。
+
+  完整成因、证据链与取舍见 `spec/PERF-PLAN.md`。
+
 ## [0.4.0] — 2026-12-13
 
 跟进 DSH `0.3.0-rc.1`（**不再支持 0.2.2 线**，因此按版本策略进 minor）。

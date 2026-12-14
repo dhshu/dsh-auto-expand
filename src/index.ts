@@ -2,8 +2,9 @@
  * Host 半边：本插件的持久化设置。
  *
  * 本插件的行为全部发生在浏览器渲染层，唯一的 Host 职责是**保存设置**：
- * 三个自动展开开关，以及思考 / 工具各自的收起时机。它们跨重启保留，并被
- * 浏览器通过 `configForms` 读到。
+ * 三个自动展开开关、思考 / 工具各自的收起时机、操作组高度，以及三项性能
+ * 参数（同时展开上限 / 分帧大小 / 离屏跳过）。它们跨重启保留，并被浏览器
+ * 通过 `configForms` 读到。
  *
  * 机制说明（与 `ui-chat` 同构）：
  *  - 导出的 `Config` 是本 Loader entry 的设置 schema，Host 据此建立一个
@@ -97,6 +98,44 @@ export const GROUP_HEIGHT_HISTORY_FIELD = 'groupHeightHistory'
 /** 高度百分比的默认值：100 = 官方原公式，逐像素相同。 */
 export const DEFAULT_GROUP_HEIGHT_PERCENT = 100
 
+// ── 性能三项（0.4.2）────────────────────────────────────────────────────
+//
+// 这三项不改变「展开什么」，只改变「同时展开多少、怎么收、浏览器为看不见的
+// 内容花多少力气」。成因见 `spec/PERF-PLAN.md`：官方折叠容器是
+// `{open && children}`，收起 = 卸载整棵正文，因此一轮结束时的一次性卸载峰值
+// 就是整屏冻结的来源。
+//
+// 字段名必须与 `src/client/settings.ts` 逐字一致
+// （`tests/contract-consistency.spec.mjs` 会守住）。
+
+/** 同一操作组内最多同时自动展开多少条已开始的操作。 */
+export const MAX_EXPANDED_ROWS_FIELD = 'maxExpandedRows'
+/** 收起时每帧最多处理多少行。 */
+export const COLLAPSE_BATCH_SIZE_FIELD = 'collapseBatchSize'
+/** 是否让浏览器跳过离屏展开内容的布局与绘制。 */
+export const OFFSCREEN_SKIP_FIELD = 'offscreenSkip'
+
+/**
+ * 同时展开上限的默认值。
+ *
+ * `3` 是「看得到当前进展」与「收起峰值有上界」的折中：默认时机是
+ * `next-node`（同批一起留），一批并行工具常常是 3~5 条，取 3 足够看出
+ * 「同时跑着几件事」，而卸载峰值被压在个位数。`0` = 不限制（旧行为）。
+ */
+export const DEFAULT_MAX_EXPANDED_ROWS = 3
+
+/**
+ * 分帧大小的默认值：每帧收起 6 行。
+ *
+ * 6 行 × （一次正文卸载 + 一次官方 motion 强制重排）大约是几毫秒量级，
+ * 单帧不会越过 16ms 预算；再多就容易掉帧，再少则收起过程显得拖沓。
+ * `0` = 不分帧（旧行为：同一帧全收）。
+ */
+export const DEFAULT_COLLAPSE_BATCH_SIZE = 6
+
+/** 离屏跳过的默认值：开启（真机无抖动时可关掉）。 */
+export const DEFAULT_OFFSCREEN_SKIP = true
+
 /** 本插件的持久化设置。 */
 export interface AutoExpandSettings {
   /** 当前运行的 process group body 是否自动展开。 */
@@ -117,6 +156,12 @@ export interface AutoExpandSettings {
   groupHeightPercent: number
   /** 历史轮次的操作组是否也应用自定义高度。 */
   groupHeightHistory: boolean
+  /** 同一操作组内最多同时自动展开多少条已开始的操作；0 = 不限制。 */
+  maxExpandedRows: number
+  /** 收起时每帧最多处理多少行；0 = 同一帧全部收起。 */
+  collapseBatchSize: number
+  /** 是否让浏览器跳过离屏展开内容的布局与绘制。 */
+  offscreenSkip: boolean
 }
 
 /** 运行时设置投影到浏览器。 */
@@ -130,6 +175,9 @@ export interface Config {
   groupHeightUnlimited: Volatile<boolean>
   groupHeightPercent: Volatile<number>
   groupHeightHistory: Volatile<boolean>
+  maxExpandedRows: Volatile<number>
+  collapseBatchSize: Volatile<number>
+  offscreenSkip: Volatile<boolean>
 }
 
 /**
@@ -159,6 +207,12 @@ export const Config = z.object({
   // 接受 2.5 而拒绝 -1 —— 后者正是这里要的。
   [GROUP_HEIGHT_PERCENT_FIELD]: z.number().min(0).default(DEFAULT_GROUP_HEIGHT_PERCENT).volatile(),
   [GROUP_HEIGHT_HISTORY_FIELD]: z.boolean().default(false).volatile(),
+  // 计数类字段用 `z.number().min(0)` 而不是 `z.natural()`：官方的数字输入框
+  // 允许输入小数，`natural()` 会直接拒写，表现为「输入框里改了、值被静默回滚」。
+  // 真正的小数处理在客户端做（向下取整，0 表示关闭该机制）。
+  [MAX_EXPANDED_ROWS_FIELD]: z.number().min(0).default(DEFAULT_MAX_EXPANDED_ROWS).volatile(),
+  [COLLAPSE_BATCH_SIZE_FIELD]: z.number().min(0).default(DEFAULT_COLLAPSE_BATCH_SIZE).volatile(),
+  [OFFSCREEN_SKIP_FIELD]: z.boolean().default(DEFAULT_OFFSCREEN_SKIP).volatile(),
 })
 
 /**

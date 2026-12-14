@@ -90,6 +90,15 @@ export const zh = {
   groupReasoning: '思考',
   groupTool: '工具',
   groupHeight: '高度',
+  // 性能三项：只影响「同时展开多少 / 怎么收 / 浏览器为看不见的内容花多少力气」，
+  // 不改变展开策略本身。数字行的「0」是关闭该机制，因此不显示"过小"警告。
+  groupPerformance: '性能',
+  maxRowsTitle: '同时展开上限',
+  maxRowsDesc: '同一操作组内最多同时展开多少条操作；0 表示不限制。',
+  batchTitle: '收起分帧（行/帧）',
+  batchDesc: '一轮结束时每帧收起多少行；0 表示同一帧全部收起。',
+  offscreenTitle: '离屏内容跳过布局',
+  offscreenDesc: '浏览器跳过屏幕外展开内容的排版与绘制；若滚动出现轻微跳动可关闭。',
 } as const
 
 /** 英文文案。 */
@@ -136,6 +145,13 @@ export const en = {
   groupReasoning: 'Reasoning',
   groupTool: 'Tools',
   groupHeight: 'Height',
+  groupPerformance: 'Performance',
+  maxRowsTitle: 'Concurrent limit',
+  maxRowsDesc: 'How many operations stay expanded at once inside a process group; 0 means no limit.',
+  batchTitle: 'Collapse batch (rows/frame)',
+  batchDesc: 'How many rows collapse per frame when a turn ends; 0 collapses everything in one frame.',
+  offscreenTitle: 'Skip offscreen layout',
+  offscreenDesc: 'Let the browser skip layout and paint for expanded content outside the viewport; turn this off if scrolling jitters.',
 } as const
 
 /** 本命名空间的文案键。 */

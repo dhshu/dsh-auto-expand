@@ -40,6 +40,26 @@ export const GROUP_HEIGHT_UNLIMITED_FIELD = 'groupHeightUnlimited'
 export const GROUP_HEIGHT_PERCENT_FIELD = 'groupHeightPercent'
 export const GROUP_HEIGHT_HISTORY_FIELD = 'groupHeightHistory'
 
+// 性能三字段（0.4.2）。字面量同样必须写在这里，理由与高度三字段相同：
+// `contract-consistency` 靠 `XXX_FIELD = '...'` 的正则收集字段清单。
+export const MAX_EXPANDED_ROWS_FIELD = 'maxExpandedRows'
+export const COLLAPSE_BATCH_SIZE_FIELD = 'collapseBatchSize'
+export const OFFSCREEN_SKIP_FIELD = 'offscreenSkip'
+
+/**
+ * 同时展开上限的默认值：3。
+ *
+ * 一轮结束时「同时收起 N 行」是整屏冻结的来源（`collapse-batch.ts` 有成因），
+ * 这个值就是 N 的天花板。`0` = 不限制（旧行为）。
+ */
+export const DEFAULT_MAX_EXPANDED_ROWS = 3
+
+/** 分帧大小的默认值：每帧收起 6 行。`0` = 同一帧全部收起（旧行为）。 */
+export const DEFAULT_COLLAPSE_BATCH_SIZE = 6
+
+/** 离屏跳过的默认值：开启。 */
+export const DEFAULT_OFFSCREEN_SKIP = true
+
 /** 默认设置：三个开关默认全开；两个时机默认「下一批操作出现时」；查看按钮不隐藏。 */
 export const DEFAULT_SETTINGS: AutoExpandSettings = {
   groupAutoExpand: true,
@@ -51,6 +71,9 @@ export const DEFAULT_SETTINGS: AutoExpandSettings = {
   groupHeightUnlimited: false,
   groupHeightPercent: DEFAULT_GROUP_HEIGHT_PERCENT,
   groupHeightHistory: false,
+  maxExpandedRows: DEFAULT_MAX_EXPANDED_ROWS,
+  collapseBatchSize: DEFAULT_COLLAPSE_BATCH_SIZE,
+  offscreenSkip: DEFAULT_OFFSCREEN_SKIP,
 }
 
 /** 本插件设置的可观察快照。 */
@@ -70,6 +93,12 @@ export interface AutoExpandSettings {
   readonly groupHeightPercent: number
   /** 历史轮次的操作组是否也应用自定义高度。 */
   readonly groupHeightHistory: boolean
+  /** 同一操作组内最多同时自动展开多少条已开始的操作；0 = 不限制。 */
+  readonly maxExpandedRows: number
+  /** 收起时每帧最多处理多少行；0 = 同一帧全部收起。 */
+  readonly collapseBatchSize: number
+  /** 是否让浏览器跳过离屏展开内容的布局与绘制。 */
+  readonly offscreenSkip: boolean
 }
 
 /** `configForms.get()` 返回的最小契约（只取本插件用到的部分）。 */
@@ -118,6 +147,11 @@ export function attachSettingsForm(form: ConfigFormLike): () => void {
       groupHeightPercent:
         value?.groupHeightPercent ?? DEFAULT_SETTINGS.groupHeightPercent,
       groupHeightHistory: value?.groupHeightHistory ?? DEFAULT_SETTINGS.groupHeightHistory,
+      // 计数类字段：Host 侧接受小数（见 `src/index.ts` 的 schema 注释），
+      // 在消费处向下取整；这里只做「缺失回落默认值」。
+      maxExpandedRows: value?.maxExpandedRows ?? DEFAULT_SETTINGS.maxExpandedRows,
+      collapseBatchSize: value?.collapseBatchSize ?? DEFAULT_SETTINGS.collapseBatchSize,
+      offscreenSkip: value?.offscreenSkip ?? DEFAULT_SETTINGS.offscreenSkip,
     }
   }
 
@@ -132,7 +166,10 @@ export function attachSettingsForm(form: ConfigFormLike): () => void {
       && next.inspectButtonHideScope === current.inspectButtonHideScope
       && next.groupHeightUnlimited === current.groupHeightUnlimited
       && next.groupHeightPercent === current.groupHeightPercent
-      && next.groupHeightHistory === current.groupHeightHistory) return
+      && next.groupHeightHistory === current.groupHeightHistory
+      && next.maxExpandedRows === current.maxExpandedRows
+      && next.collapseBatchSize === current.collapseBatchSize
+      && next.offscreenSkip === current.offscreenSkip) return
     settingsSource.set(next)
   }
 

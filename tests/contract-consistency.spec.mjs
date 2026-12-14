@@ -108,14 +108,15 @@ test('Host schema 字段名 === Client 字段名', () => {
     /(?:REASONING|TOOL)_COLLAPSE_TIMING_FIELD\s*=\s*'([^']+)'/g,
     /INSPECT_BUTTON_HIDE_SCOPE_FIELD\s*=\s*'([^']+)'/g,
     /GROUP_HEIGHT_(?:UNLIMITED|PERCENT|HISTORY)_FIELD\s*=\s*'([^']+)'/g,
+    /(?:MAX_EXPANDED_ROWS|COLLAPSE_BATCH_SIZE|OFFSCREEN_SKIP)_FIELD\s*=\s*'([^']+)'/g,
   ]
   /** 按声明顺序收集一侧源码里的全部字段名。 */
   const collectFields = (source) => fieldPatterns.flatMap(pattern =>
     [...source.matchAll(pattern)].map(match => match[1]))
   const hostFields = collectFields(hostSource)
   const clientFields = collectFields(clientSettings)
-  assert.equal(hostFields.length, 9, `Host 侧应声明 9 个字段，实际 ${hostFields.length}`)
-  assert.equal(clientFields.length, 9, `Client 侧应声明 9 个字段，实际 ${clientFields.length}`)
+  assert.equal(hostFields.length, 12, `Host 侧应声明 12 个字段，实际 ${hostFields.length}`)
+  assert.equal(clientFields.length, 12, `Client 侧应声明 12 个字段，实际 ${clientFields.length}`)
   // 自检：任何一条字段名为空或重复，都说明某条正则的取值组错了。
   for (const [side, fields] of [['Host', hostFields], ['Client', clientFields]]) {
     assert.ok(fields.every(name => typeof name === 'string' && name.length > 0),
@@ -383,4 +384,61 @@ test('group body 必须关闭浏览器滚动锚定（否则自动滚动会偶发
   assert.match(bodyBlock[1], /overflow-anchor:\s*none/,
     '.body 必须声明 overflow-anchor: none。删掉它会让自动滚动在大段思考'
     + '展开时偶发失效，且只在真机上偶发、单测与类型检查都不会报错。')
+})
+
+
+
+// ── 性能三项（0.4.2）────────────────────────────────────────────────────
+
+/**
+ * 去掉所有空白，便于用纯字符串断言跨行写法。
+ *
+ * 这里刻意不用正则：源码断行位置会变，而「字段名 + 取值」这种契约跟断行无关。
+ * @param {string} source - 源码文本。
+ * @returns {string} 压缩后的文本。
+ */
+function squeeze(source) {
+  /** 空白字符的码点：制表、换行、回车、空格。用码点是为了不在源码里写转义。 */
+  const blank = new Set([9, 10, 13, 32])
+  return [...source].filter(char => !blank.has(char.charCodeAt(0))).join('')
+}
+
+test('性能三项默认值两端一致，且客户端引用具名常量', () => {
+  const host = squeeze(hostSource)
+  const client = squeeze(clientSettings)
+  // 数值必须与用户确认过的推荐值一致：3 条上限 / 每帧 6 行 / 默认开启离屏跳过。
+  assert.ok(host.includes('DEFAULT_MAX_EXPANDED_ROWS=3'), 'Host 侧同时展开上限默认值应为 3')
+  assert.ok(host.includes('DEFAULT_COLLAPSE_BATCH_SIZE=6'), 'Host 侧分帧大小默认值应为 6')
+  assert.ok(host.includes('DEFAULT_OFFSCREEN_SKIP=true'), 'Host 侧离屏跳过应默认开启')
+  for (const name of ['DEFAULT_MAX_EXPANDED_ROWS', 'DEFAULT_COLLAPSE_BATCH_SIZE', 'DEFAULT_OFFSCREEN_SKIP']) {
+    assert.ok(client.includes(name + '='), `Client 侧必须声明 ${name}，否则两端默认值无从对齐`)
+  }
+  // 客户端快照必须引用常量而不是再写一遍字面量（两处各写会漂移）。
+  const pairs = [
+    ['maxExpandedRows', 'DEFAULT_MAX_EXPANDED_ROWS'],
+    ['collapseBatchSize', 'DEFAULT_COLLAPSE_BATCH_SIZE'],
+    ['offscreenSkip', 'DEFAULT_OFFSCREEN_SKIP'],
+  ]
+  for (const [field, constant] of pairs) {
+    assert.ok(client.includes(field + ':' + constant), `DEFAULT_SETTINGS.${field} 必须引用 ${constant}`)
+  }
+})
+
+test('性能三项：schema 校验、读入与比较都覆盖', () => {
+  const host = squeeze(hostSource)
+  const client = squeeze(clientSettings)
+  // 计数类不接受负数（负值会让窗口下界变成「全不展开」这种荒唐结果）。
+  assert.ok(host.includes('[MAX_EXPANDED_ROWS_FIELD]:z.number().min(0).default(DEFAULT_MAX_EXPANDED_ROWS)'),
+    '同时展开上限必须是 z.number().min(0)，否则 Host 会接受负数')
+  assert.ok(host.includes('[COLLAPSE_BATCH_SIZE_FIELD]:z.number().min(0).default(DEFAULT_COLLAPSE_BATCH_SIZE)'),
+    '分帧大小必须是 z.number().min(0)')
+  assert.ok(host.includes('[OFFSCREEN_SKIP_FIELD]:z.boolean().default(DEFAULT_OFFSCREEN_SKIP)'),
+    '离屏跳过必须是布尔字段')
+  // 少读一个字段 → 该设置永远停在默认值：UI 能改、Host 也写成功，渲染层不生效。
+  for (const field of ['maxExpandedRows', 'collapseBatchSize', 'offscreenSkip']) {
+    assert.ok(client.includes('value?.' + field + '??DEFAULT_SETTINGS.' + field),
+      `attachSettingsForm 的 read() 必须读取 ${field}`)
+    assert.ok(client.includes('next.' + field + '===current.' + field),
+      `sync() 的比较必须包含 ${field}，否则该字段变化不会通知订阅者`)
+  }
 })

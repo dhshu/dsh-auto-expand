@@ -137,10 +137,18 @@ function makeFakeCtx(services = {}) {
 const bare = makeFakeCtx()
 exported.apply(bare.ctx)
 
-if (bare.effects.length !== 1) throw new Error(`缺少可选服务时应只注册包裹 effect，实际 ${bare.effects.length}`)
+// 两个核心 effect：渲染包裹 + 离屏跳过布局的属性投影。后者只依赖模块级设置
+// 快照，因此不随 locale/configForms 缺失而消失。
+if (bare.effects.length !== 2) throw new Error(`缺少可选服务时应注册 2 个 effect（包裹 + 离屏），实际 ${bare.effects.length}`)
 const dispose = bare.effects[0].callback()
 if (typeof dispose !== 'function') throw new Error('effect 未返回 disposer')
 if (bare.effects[0].label === undefined) throw new Error('effect 未提供 label')
+const disposeOffscreen = bare.effects[1].callback()
+if (typeof disposeOffscreen !== 'function') throw new Error('离屏跳过 effect 未返回 disposer')
+if (!String(bare.effects[1].label ?? '').includes('离屏')) {
+  throw new Error(`离屏跳过 effect 的 label 不符：${bare.effects[1].label}`)
+}
+disposeOffscreen()
 if (bare.registered.length !== 0) throw new Error('缺少 locale/configForms 时不应注册设置卡片')
 
 // entry 不存在时包裹应静默跳过（不抛错），并仍订阅 slots/changed 重试。
@@ -163,8 +171,8 @@ const hydrated = makeFakeCtx({
 })
 exported.apply(hydrated.ctx)
 
-// 包裹 + 子作用域内的「字典」「接管设置」—— 共 3 个 effect。
-if (hydrated.effects.length !== 3) throw new Error(`服务齐备时应注册 3 个 effect，实际 ${hydrated.effects.length}`)
+// 包裹 + 离屏跳过 + 子作用域内的「字典」「接管设置」—— 共 4 个 effect。
+if (hydrated.effects.length !== 4) throw new Error(`服务齐备时应注册 4 个 effect，实际 ${hydrated.effects.length}`)
 if (localeDicts.length !== 0) throw new Error('locale 字典应在 effect 内按需注册')
 
 // 只有环境里存在设置卡片槽位时才注册；此处 slots.inject 会同步回调。

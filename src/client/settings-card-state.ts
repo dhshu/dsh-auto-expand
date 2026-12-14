@@ -25,6 +25,8 @@ export interface SwitchValues {
   readonly groupHeightUnlimited: boolean
   /** 高度第三行：历史轮次是否也应用。 */
   readonly groupHeightHistory: boolean
+  /** 性能第三行：是否让浏览器跳过离屏展开内容的布局与绘制。 */
+  readonly offscreenSkip: boolean
 }
 
 /** 一行开关的渲染状态。 */
@@ -120,6 +122,13 @@ export interface SettingsCardState {
    * `inspectScopeIdle` 是同一套做法：不锁行，只在描述里解释。
    */
   readonly groupHeightIdle: boolean
+  /**
+   * 性能分组第三行（开关「离屏内容跳过布局」）。**不受任何门控**。
+   *
+   * 它只影响浏览器为看不见的内容花多少力气，与「展开什么」正交，
+   * 因此既不被操作组开关锁，也不依赖其它性能设置。
+   */
+  readonly offscreenSkip: SwitchRowState
 }
 
 /**
@@ -202,5 +211,8 @@ export function deriveSettingsCardState(values: SwitchValues): SettingsCardState
       gate: 'none',
     },
     groupHeightIdle: !values.groupAutoExpand,
+    // 离屏跳过：独立开关，**永不锁死**。它与「展开什么」正交——即使操作组
+    // 全部关掉，插件自己渲染的思考行正文仍然存在，仍值得跳过离屏布局。
+    offscreenSkip: { checked: values.offscreenSkip, locked: false, gatedText: false },
   }
 }

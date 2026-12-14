@@ -18,7 +18,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { PROJECT_ROOT } from '../scripts/upstream-io.mjs'
 import {
-  COLLAPSE_TIMINGS, autoOpenFor, isLatestAnchor, isLatestStep, startedAnchorOfNode, stepOfNode, toolStarted,
+  COLLAPSE_TIMINGS, autoOpenFor, isLatestAnchor, isLatestStep, openWindowAnchor,
+  startedAnchorOfNode, stepOfNode, toolStarted,
 } from '../src/client/collapse-timing.ts'
 
 /**
@@ -329,4 +330,46 @@ test('思考与工具共用同一份列表（不再是两份）', () => {
     '不得再出现思考专用的时机列表')
   assert.equal(/TOOL_COLLAPSE_TIMINGS/.test(source), false,
     '不得再出现工具专用的时机列表')
+})
+
+
+// ── openWindowAnchor：同时展开上限（0.4.2）──────────────────────────────
+
+test('openWindowAnchor：不限制（0 / 负数 / 非有限数）时返回 undefined', () => {
+  // undefined 被 isLatestAnchor 视为「在窗口内」，即完全不裁剪。
+  for (const limit of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.equal(openWindowAnchor([1, 2, 3, 4], limit), undefined, `limit=${limit} 应为不限制`)
+  }
+})
+
+test('openWindowAnchor：分档不足 limit 时返回 undefined（整组都在窗口内）', () => {
+  assert.equal(openWindowAnchor([5, 9], 3), undefined, '只有 2 条已开始 → 不需要裁剪')
+  assert.equal(openWindowAnchor([], 3), undefined, '没有已开始成员 → 不需要裁剪')
+})
+
+test('openWindowAnchor：返回第 K 大的 anchorSeq，作为窗口下界', () => {
+  // 1 = 只看最新一条（旧行为）；3 = 最新三条一起留。
+  assert.equal(openWindowAnchor([3, 7, 11, 15], 1), 15)
+  assert.equal(openWindowAnchor([3, 7, 11, 15], 3), 7)
+  assert.equal(openWindowAnchor([3, 7, 11, 15], 4), 3)
+})
+
+test('openWindowAnchor：与 isLatestAnchor 组合即「最新 K 条展开」', () => {
+  const anchors = [2, 4, 6, 8, 10]
+  const window = openWindowAnchor(anchors, 3) // 6
+  assert.equal(window, 6)
+  const open = anchors.filter(anchor => isLatestAnchor(anchor, window))
+  assert.deepEqual(open, [6, 8, 10], '窗口内恰好是最新三条')
+})
+
+test('openWindowAnchor：顺序无关（乱序输入结果相同）', () => {
+  assert.equal(openWindowAnchor([15, 3, 11, 7], 2), 11)
+})
+
+test('openWindowAnchor：忽略非数字与 NaN', () => {
+  assert.equal(openWindowAnchor([1, Number.NaN, 5, 'x'], 2), 1)
+})
+
+test('openWindowAnchor：小数上限向下取整', () => {
+  assert.equal(openWindowAnchor([1, 2, 3, 4], 2.9), 3)
 })

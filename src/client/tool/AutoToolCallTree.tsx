@@ -149,7 +149,7 @@ export function makeAutoToolCallTree(inner: ComponentType<never>): ComponentType
       step,
       anchorSeq,
       latestStep: group.latestStep,
-      latestStartedAnchorSeq: group.latestStartedAnchorSeq,
+      windowAnchorSeq: group.windowAnchorSeq,
       toolAutoExpand: settings.toolAutoExpand,
       groupOpen: group.open,
       groupAuto: group.auto,

@@ -128,7 +128,7 @@ export const AutoReasoningRow = memo(function AutoReasoningRow({
     timing: settings.reasoningCollapseTiming,
     done: !running,
     isLatestBatch: isLatestStep(step, group.latestStep),
-    isLatestNode: isLatestAnchor(anchorSeq, group.latestStartedAnchorSeq),
+    isLatestNode: isLatestAnchor(anchorSeq, group.windowAnchorSeq),
     enabled: settings.reasoningAutoExpand && group.open && group.auto,
   }))
   // 剥离 `<signature>` 协议块。剥完为空时整行不渲染，否则会留下空白思考行。

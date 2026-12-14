@@ -198,3 +198,16 @@
     transition: none;
   }
 }
+
+/* ── 离屏跳过布局（0.4.2）────────────────────────────────────────────────
+   组内成员行（含工具结果卡片）在 400px 上限的 body 里通常只有几条可见，
+   其余都常驻在 DOM 里参与布局与绘制。让浏览器跳过离屏成员，是「长转录
+   滚动卡」与「轮次边界大面积重排」的共同解药。
+
+   只作用于组内成员，不动 flow 顶层行：顶层行有官方的分页锚点与跟随测量
+   （`data-chat-paging-anchor`），在那里用估算高度风险更高、收益更小。
+   估算高度取 96px ≈ 两条操作行，`auto` 会替换成上次真实渲染的高度。 */
+:global(html[data-dsh-auto-expand-offscreen='on']) .content > [data-chat-flow-key] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}

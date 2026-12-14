@@ -81,20 +81,72 @@ export function isLatestStep(step: number, latestStep: number | undefined): bool
 }
 
 /**
- * 判断某行所属节点是否为所属操作组的**最新一条已开始的操作**（按 `anchorSeq`）。
+ * 取组内**最新 K 条已开始操作**的窗口下界（第 K 大的 `anchorSeq`）。
  *
- * 这是「下一条操作出现时」用的操作级判据：只有组内**已开始**的成员里
- * `anchorSeq` 最大的那一条展开；下一条开始执行时，前一条立刻收起。
- * 已经做完但还没有后续操作接手的，保持展开（`anchorSeq` 不变，判据仍为真）。
+ * ## 它是「同时展开上限」的唯一实现
  *
- * `latestAnchorSeq === undefined` 时同样**视为最新**——与 {@link isLatestStep}
- * 保持一致：信号缺失时不要误收用户正在看的内容。
- * @param anchorSeq - 该行所属节点的 `anchorSeq`（节点序号）。
- * @param latestAnchorSeq - 所属操作组**最新一条已开始**成员的 `anchorSeq`（`GroupOpenContext.latestStartedAnchorSeq`）。
- * @returns 是否是最新一条已开始的操作。
+ * 一轮结束时「同时收起 N 行」是整屏冻结的来源（每个收起都是一次正文卸载 +
+ * 一次官方 motion 的强制重排，见 `collapse-batch.ts`）。要让代价有上界，就得
+ * 让**同时展开的行数**有上界——判据不是「谁最新」，而是「谁在新窗口里」。
+ *
+ * 窗口用**下界**表达：返回第 K 大的 `anchorSeq`，则 `anchorSeq >= 下界` 的行
+ * 都在窗口内。这比给每行传一份白名单便宜得多：一个数字就够，React 按
+ * `Object.is` 比较也不会因为新数组而每次判定变化。
+ *
+ * | `limit` | 返回 | 等价于 |
+ * |---|---|---|
+ * | `1` | 最大 `anchorSeq` | 旧行为「只留最新一条」 |
+ * | `3`（默认） | 第 3 大 | 最新三条一起展开 |
+ * | `0` / 负数 / 非有限数 | `undefined` | 不设上限，全部视为最新 |
+ * | 分档不足 `limit` 条 | `undefined` | 不设上限（行数本来就没到上限） |
+ *
+ * `undefined` 一律被 {@link isLatestAnchor} 视为「最新」——信息缺失或本就没有
+ * 上限时，宁可多展开也不要误收用户正在看的内容。
+ * @param anchors - 组内**已开始**成员的 `anchorSeq`（未开始的不该进来）。
+ * @param limit - 上限 K；`<= 0` 表示不限制。
+ * @returns 窗口下界；不设上限时为 `undefined`。
  */
-export function isLatestAnchor(anchorSeq: number, latestAnchorSeq: number | undefined): boolean {
-  return latestAnchorSeq === undefined || anchorSeq >= latestAnchorSeq
+export function openWindowAnchor(anchors: Iterable<number>, limit: number): number | undefined {
+  if (!Number.isFinite(limit) || limit <= 0) return undefined
+  const cap = Math.max(1, Math.floor(limit))
+  // 只维护前 cap 大的值：降序插入 + 超长截断。members 一般是个位数，
+  // 这里不必上堆，但也不能退化成「排序整个数组」——它在每次 store 通知里都会跑。
+  const top: number[] = []
+  for (const anchor of anchors) {
+    if (typeof anchor !== 'number' || !Number.isFinite(anchor)) continue
+    let index = 0
+    while (index < top.length && (top[index] as number) >= anchor) index++
+    if (index >= cap) continue
+    top.splice(index, 0, anchor)
+    if (top.length > cap) top.pop()
+  }
+  // 分档不足：整组都在窗口内，返回 undefined（= 不设上限）。
+  return top.length < cap ? undefined : top[top.length - 1]
+}
+
+/**
+ * 判断某行所属节点是否在所属操作组的**展开窗口**内（按 `anchorSeq`）。
+ *
+ * 这是「下一条操作出现时」用的操作级判据，也是「同时展开上限」的落点：
+ * 只有 `anchorSeq >= 窗口下界` 的行才展开。
+ *
+ * | 窗口大小 | 实际语义 |
+ * |---|---|
+ * | 1（`maxExpandedRows = 1`） | 只有最新一条已开始的操作展开，下一条一开始前一条立刻收起 |
+ * | 3（默认） | 最新三条一起展开，第四条开始时最旧的那条收起 |
+ * | 不限制（`maxExpandedRows = 0`） | `windowAnchorSeq === undefined`，恒为真 |
+ *
+ * 已经做完但还没有后续操作接手的，仍在窗口内保持展开（`anchorSeq` 不变，
+ * 判据仍为真）。
+ *
+ * `windowAnchorSeq === undefined` 时同样**视为在窗口内**——与
+ * {@link isLatestStep} 保持一致：信号缺失时不要误收用户正在看的内容。
+ * @param anchorSeq - 该行所属节点的 `anchorSeq`（节点序号）。
+ * @param windowAnchorSeq - 所属操作组的窗口下界（`GroupOpenContext.windowAnchorSeq`）。
+ * @returns 是否在展开窗口内。
+ */
+export function isLatestAnchor(anchorSeq: number, windowAnchorSeq: number | undefined): boolean {
+  return windowAnchorSeq === undefined || anchorSeq >= windowAnchorSeq
 }
 
 /**

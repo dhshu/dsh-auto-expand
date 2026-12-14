@@ -98,7 +98,7 @@ function rowInput(over = {}) {
     step: 5,
     anchorSeq: 10,
     latestStep: 5,
-    latestStartedAnchorSeq: 10,
+    windowAnchorSeq: 10,
     toolAutoExpand: true,
     groupOpen: true,
     groupAuto: true,
@@ -121,7 +121,7 @@ test('toolRowAutoOpen：跟随四个收起时机', () => {
 
   // ② next-call：只留最新一条已开始的操作
   assert.equal(toolRowAutoOpen(rowInput({ timing: 'next-call' })), true, '自己是最新 → 展开')
-  assert.equal(toolRowAutoOpen(rowInput({ timing: 'next-call', latestStartedAnchorSeq: 11 })), false,
+  assert.equal(toolRowAutoOpen(rowInput({ timing: 'next-call', windowAnchorSeq: 11 })), false,
     '有更新的操作 → 收起')
 
   // ③ next-node：整批一起留到下一批

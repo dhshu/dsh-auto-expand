@@ -61,8 +61,12 @@ export interface ToolRowAutoOpenInput extends ToolAutoOpenInput {
   readonly anchorSeq: number
   /** 所属操作组最新一批的 `step`。 */
   readonly latestStep: number | undefined
-  /** 所属操作组最新一条**已开始**操作的 `anchorSeq`。 */
-  readonly latestStartedAnchorSeq: number | undefined
+  /**
+   * 所属操作组**展开窗口的下界**（最新 K 条已开始操作里最旧那条的 `anchorSeq`）。
+   *
+   * K = 设置 `maxExpandedRows`；`undefined` 表示不设上限（此时恒在窗口内）。
+   */
+  readonly windowAnchorSeq: number | undefined
 }
 
 /**
@@ -93,7 +97,7 @@ export function toolRowAutoOpen(input: ToolRowAutoOpenInput): boolean {
     isLatestBatch: isLatestStep(input.step, input.latestStep),
     // 「下一条操作出现时」用操作坐标（只留最新一条**已开始**的操作）。
     // 未开始的行（参数还在流式）一律不展开：它们还没轮到。
-    isLatestNode: input.started && isLatestAnchor(input.anchorSeq, input.latestStartedAnchorSeq),
+    isLatestNode: input.started && isLatestAnchor(input.anchorSeq, input.windowAnchorSeq),
     enabled: toolAutoOpen({
       toolAutoExpand: input.toolAutoExpand,
       groupOpen: input.groupOpen,

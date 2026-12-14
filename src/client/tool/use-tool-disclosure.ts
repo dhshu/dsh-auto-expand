@@ -26,7 +26,7 @@
  * |---|---|
  * | `done` | `ToolRowContext.done`（根调用进入 `result` 阶段） |
  * | `isLatestBatch` | `ToolRowContext.step` vs `GroupOpenContext.latestStep` |
- * | `isLatestNode` | `ToolRowContext.anchorSeq` vs `GroupOpenContext.latestStartedAnchorSeq`，且本行 `started` 为真 |
+ * | `isLatestNode` | `ToolRowContext.anchorSeq` vs `GroupOpenContext.windowAnchorSeq`，且本行 `started` 为真 |
  * | `timing` | `settings.toolCollapseTiming` |
  *
  * ## 引用稳定性（关键）
@@ -64,7 +64,7 @@ export function useAutoToolDisclosure(): ReturnType<UseDisclosure> {
     step: row.step,
     anchorSeq: row.anchorSeq,
     latestStep: group.latestStep,
-    latestStartedAnchorSeq: group.latestStartedAnchorSeq,
+    windowAnchorSeq: group.windowAnchorSeq,
     // 三合取仍由 `toolAutoOpen` 表达（它有独立单测），与思考行的 `enabled` 同构。
     toolAutoExpand: settings.toolAutoExpand,
     groupOpen: group.open,

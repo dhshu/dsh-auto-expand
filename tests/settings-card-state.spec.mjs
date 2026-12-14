@@ -21,16 +21,18 @@ import { deriveSettingsCardState } from '../src/client/settings-card-state.ts'
  * @param {boolean} reasoningAutoExpand - 思考行开关。
  * @param {boolean} toolAutoExpand - 工具行开关；默认与思考行同开。
  * @param {object} [height] - 高度两项；省略时为 `{ unlimited: false, history: false }`。
- * @returns {object} 五个开关的值。
+ * @param {object} [performance] - 性能一项；省略时为 `{ offscreenSkip: true }`。
+ * @returns {object} 六个开关的值。
  */
 function values(groupAutoExpand, reasoningAutoExpand, toolAutoExpand = true,
-  height = { unlimited: false, history: false }) {
+  height = { unlimited: false, history: false }, performance = { offscreenSkip: true }) {
   return {
     groupAutoExpand,
     reasoningAutoExpand,
     toolAutoExpand,
     groupHeightUnlimited: height.unlimited,
     groupHeightHistory: height.history,
+    offscreenSkip: performance.offscreenSkip,
   }
 }
 
@@ -261,4 +263,21 @@ test('高度历史开关的 checked 来自状态推导，不是直接读设置',
   const on = deriveSettingsCardState(values(true, true, true, { unlimited: false, history: true }))
   assert.equal(on.heightHistory.checked, true,
     '若渲染层直接从 settings 取值，这个字段就成了悬空数据源')
+})
+
+// ── 性能分组（0.4.2）────────────────────────────────────────────────────
+
+test('离屏跳过：独立开关，任何上层开关都不锁它', () => {
+  // 它与「展开什么」正交：即使操作组、思考、工具全部关掉，插件自己渲染的
+  // 思考正文仍然在 DOM 里，跳过离屏布局仍然有价值。
+  const state = deriveSettingsCardState(values(false, false, false,
+    { unlimited: true, history: true }, { offscreenSkip: true }))
+  assert.deepEqual(state.offscreenSkip, { checked: true, locked: false, gatedText: false })
+})
+
+test('离屏跳过：关闭时如实反映为关，不被任何逻辑改写', () => {
+  const state = deriveSettingsCardState(values(true, true, true,
+    { unlimited: false, history: false }, { offscreenSkip: false }))
+  assert.equal(state.offscreenSkip.checked, false)
+  assert.equal(state.offscreenSkip.locked, false)
 })

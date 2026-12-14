@@ -34,7 +34,7 @@ import type { ChatStoreState, ProcessActivity, RunningProcessActivity } from '@d
 import type { ChatFlowSlotProps } from '../contract/slots.ts'
 import { turnProcessOpen } from '../contract/chat-contract.ts'
 import { useAutoDisclosure } from '../auto-disclosure.ts'
-import { startedAnchorOfNode, stepOfNode } from '../collapse-timing.ts'
+import { openWindowAnchor, startedAnchorOfNode, stepOfNode } from '../collapse-timing.ts'
 import { useAutoExpandSettings } from '../settings.ts'
 import { groupHeight } from '../group-height.ts'
 import { GroupOpenContext, type GroupOpenState } from '../group-open-context.ts'
@@ -217,13 +217,18 @@ export const AutoGroupSeat = memo(function AutoGroupSeat({ groupKey, useChatGrou
   //
   // - `latestStep`（批次坐标）—— 同一次模型输出派发的成员共享同一 step，
   //   供「下一批操作出现时」：同批多条一起留，等下批出现才收。
-  // - `latestStartedAnchorSeq`（操作坐标）—— **只统计已开始的成员**，
-  //   供「下一条操作出现时」。
+  // - `windowAnchorSeq`（操作坐标）—— **只统计已开始的成员**，取最新 K 条里
+  //   最旧那条的 anchorSeq，供「下一条操作出现时」与「同时展开上限」。
+  //   K = 设置 `maxExpandedRows`（0 = 不限制，此时恒为 undefined）。
   //
   // 为什么操作坐标不能直接取「成员里最大的 anchorSeq」：工具节点在流式阶段
   // （`preparing`）就被创建，`anchorSeq` 此时已经定死。若把未执行的也算进来，
   // 同一批的三条工具会在执行前就分出胜负，只有序号最大的那条能展开
   // ——真机已复现「只有 C 展开」。
+  //
+  // 为什么是「窗口下界」而不是「最新一条」：一轮结束时所有展开行会一起收起，
+  // 每次收起都是一次正文卸载 + 一次官方 motion 的强制重排（`collapse-batch.ts`
+  // 有完整成因）。窗口给「同时展开的正文数量」设了上界，代价才有天花板。
   //
   // 两个选择器都返回原始值（number | undefined），React 按 `Object.is` 比较，
   // 不会像返回新对象那样每次渲染都判定为变化。
@@ -235,17 +240,18 @@ export const AutoGroupSeat = memo(function AutoGroupSeat({ groupKey, useChatGrou
     }
     return latest
   })
-  const latestStartedAnchorSeq = props.useChat((snapshot) => {
-    let latest: number | undefined
+  const maxExpandedRows = settings.maxExpandedRows
+  const windowAnchorSeq = props.useChat((snapshot) => {
+    const started: number[] = []
     for (const member of members ?? []) {
-      const started = startedAnchorOfNode(snapshot.nodes.get(member.key))
-      if (started !== undefined && (latest === undefined || started > latest)) latest = started
+      const anchor = startedAnchorOfNode(snapshot.nodes.get(member.key))
+      if (anchor !== undefined) started.push(anchor)
     }
-    return latest
+    return openWindowAnchor(started, maxExpandedRows)
   })
   const groupOpenState = useMemo<GroupOpenState>(
-    () => ({ open, auto: autoOpen, latestStep, latestStartedAnchorSeq }),
-    [open, autoOpen, latestStep, latestStartedAnchorSeq],
+    () => ({ open, auto: autoOpen, latestStep, windowAnchorSeq }),
+    [open, autoOpen, latestStep, windowAnchorSeq],
   )
   const firstKey = members?.[0]?.key ?? ''
   const bottom = props.useChatNodeBottom(firstKey)

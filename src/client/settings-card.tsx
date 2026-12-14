@@ -9,12 +9,12 @@
  * 样式严格遵循 DPG 的设置页规范（`spec/SETTINGS-SPEC.md`）：
  *  - `.stack` 包装器是必需的：官方 `detailSection` 容器给子元素 12px gap，
  *    若本卡片返回 Fragment，所有块会被塞进那个间隔；
- *  - **九行，没有分组标题**（页面顶部已有插件名与描述）；
+ *  - **十二行、五个分组**（分组标题只区分层级，页面顶部已有插件名与描述）；
  *  - 字体两级：`.title` 13/500、`.desc` 12/400；
  *  - 行内边距 16px 0，标题↔描述 6px；
  *  - 开关用官方 `Switch`，下拉用官方 `Menu` + 自定义 anchor。
  *
- * ## 九行按四组排列
+ * ## 十二行按五组排列
  *
  * ```
  * 1 Switch  自动展开操作组
@@ -26,9 +26,14 @@
  * 7 Switch  自定义展开高度
  * 8 数字    展开高度
  * 9 Switch  历史轮次也应用
+ * 10 数字   同时展开上限
+ * 11 数字   收起分帧（行/帧）
+ * 12 Switch 离屏内容跳过布局
  * ```
  *
  * 同一对象的开关与时机**相邻**，读起来就是「这一层开不开、什么时候收」。
+ * 最后三行是纯性能参数：不改变「展开什么」，只改变峰值规模与浏览器成本，
+ * 因此单独成组且互不门控。
  *
  * ## 门控有两层
  *
@@ -47,9 +52,12 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 // 引入 `plugins.bundle.config` 的 SlotMap 声明（type-only，无运行时依赖）。
 import type {} from './contract/slot-declarations.ts'
 import {
+  COLLAPSE_BATCH_SIZE_FIELD,
+  DEFAULT_COLLAPSE_BATCH_SIZE, DEFAULT_MAX_EXPANDED_ROWS,
   GROUP_AUTO_EXPAND_FIELD,
   GROUP_HEIGHT_UNLIMITED_FIELD, GROUP_HEIGHT_HISTORY_FIELD, GROUP_HEIGHT_PERCENT_FIELD,
   INSPECT_BUTTON_HIDE_SCOPE_FIELD,
+  MAX_EXPANDED_ROWS_FIELD, OFFSCREEN_SKIP_FIELD,
   REASONING_AUTO_EXPAND_FIELD, REASONING_COLLAPSE_TIMING_FIELD,
   TOOL_AUTO_EXPAND_FIELD, TOOL_COLLAPSE_TIMING_FIELD,
   setAutoExpandSetting, useAutoExpandSettings,
@@ -214,18 +222,22 @@ function SelectRow<T extends string>({ title, description, value, options, onCha
  * @returns 一行设置。
  */
 function NumberRow({
-  title, description, value, onCommit, locked, warning,
+  title, description, value, defaultValue, onCommit, locked, warning, warnBelow,
   notNumberLabel, negativeLabel, fieldId, overriddenLabel, resetLabel,
 }: {
   readonly title: string
   readonly description: string
-  /** 当前百分比。100 = 官方默认。 */
+  /** 当前值。 */
   readonly value: number
+  /** 该字段的默认值：清空输入即回到它，「恢复默认」也写它。 */
+  readonly defaultValue: number
   readonly onCommit: (next: number) => void
   /** 存在表示该行被上层控制：整体变灰、拒绝输入、描述已换成控制者说明。 */
   readonly locked?: { readonly hint: string }
-  /** 值过小时的提示。 */
-  readonly warning: string
+  /** 值过小时的提示；不给表示这一行没有「过小」概念。 */
+  readonly warning?: string | undefined
+  /** 低于这个值才算「过小」；与 `warning` 同时给出才生效。 */
+  readonly warnBelow?: number | undefined
   /** 「不是数字」的错误文案。 */
   readonly notNumberLabel: string
   /** 「负数」的错误文案。 */
@@ -269,13 +281,14 @@ function NumberRow({
   const invalidLabel = isNegative ? negativeLabel : notNumberLabel
   /** 合法的数值；非法的草稿不参与「过小」判定。 */
   const validNum = invalid ? null : num
-  const tooSmall = locked === undefined && validNum !== null && validNum < WARN_BELOW_PERCENT
-  /** 偏离默认值（100%）时显示「已覆盖 / 恢复默认」。 */
-  const overridden = value !== DEFAULT_GROUP_HEIGHT_PERCENT
+  const tooSmall = locked === undefined && validNum !== null && warnBelow !== undefined
+    && validNum < warnBelow
+  /** 偏离该字段的默认值时显示「已覆盖 / 恢复默认」。 */
+  const overridden = value !== defaultValue
   /**
    * 提交草稿。
    *
-   * **空草稿写默认值 100**（不是 0 或旧值）：100 就是官方默认，
+   * **空草稿写该字段的默认值**（不是 0 或旧值）：对高度就是官方的 100，
    * 「清空」因此等价于「恢复默认」，这是数字字段里最符合直觉的语义。
    *
    * **非法草稿不提交**：官方 invalid 时会禁用保存按钮，那是它的闸门；
@@ -295,7 +308,7 @@ function NumberRow({
    */
   const commit = (): void => {
     if (invalid) return
-    const next = trimmed === '' ? DEFAULT_GROUP_HEIGHT_PERCENT : (num as number)
+    const next = trimmed === '' ? defaultValue : (num as number)
     setDraft(String(next))
     if (next === value) return
     onCommit(next)
@@ -329,8 +342,8 @@ function NumberRow({
         overriddenLabel={overriddenLabel}
         /* 点「恢复默认」把值写回 100，并立刻对齐草稿。 */
         onReset={() => {
-          setDraft(String(DEFAULT_GROUP_HEIGHT_PERCENT))
-          onCommit(DEFAULT_GROUP_HEIGHT_PERCENT)
+          setDraft(String(defaultValue))
+          onCommit(defaultValue)
         }}
         resetLabel={resetLabel}
         invalidLabel={invalidLabel}
@@ -349,7 +362,7 @@ function NumberRow({
           <span className={css.hintText}>
             {locked === undefined ? description : locked.hint}
           </span>
-          {tooSmall && (
+          {tooSmall && warning !== undefined && (
             <span className={css.warnBadge} role="img" aria-label={warning} title={warning}>
               <IconInfoOutlineRegular size={14} />
               {warning}
@@ -532,6 +545,8 @@ export function SettingsCard({ t }: SettingsCardProps) {
             ? t('gatedByHeightUnlimited' as SettingsKey)
             : t('heightPercentDesc' as SettingsKey)}
           value={settings.groupHeightPercent}
+          defaultValue={DEFAULT_GROUP_HEIGHT_PERCENT}
+          warnBelow={WARN_BELOW_PERCENT}
           warning={t('heightPercentTooSmall' as SettingsKey)}
           notNumberLabel={t('heightPercentNotNumber' as SettingsKey)}
           negativeLabel={t('heightPercentNegative' as SettingsKey)}
@@ -547,6 +562,44 @@ export function SettingsCard({ t }: SettingsCardProps) {
           description={t('heightHistoryDesc' as SettingsKey)}
           checked={state.heightHistory.checked}
           onChange={next => { void setAutoExpandSetting(GROUP_HEIGHT_HISTORY_FIELD, next) }}
+        />
+      </Section>
+
+      {/* 性能组：三行都不门控——它们与「展开什么」正交，单独撤销任何一项
+          都只是把峰值或浏览器成本调回旧行为，不会让别的行失效。
+
+          两个数字行的「0」是一个有意义的档位（不限制 / 不分帧），因此这里
+          不传 `warnBelow`：0 不该被读成"填错了"。 */}
+      <Section id={`${sectionId}-performance`} title={t('groupPerformance' as SettingsKey)} divider>
+        <NumberRow
+          title={t('maxRowsTitle' as SettingsKey)}
+          fieldId={`${sectionId}-max-rows`}
+          description={t('maxRowsDesc' as SettingsKey)}
+          value={settings.maxExpandedRows}
+          defaultValue={DEFAULT_MAX_EXPANDED_ROWS}
+          notNumberLabel={t('heightPercentNotNumber' as SettingsKey)}
+          negativeLabel={t('heightPercentNegative' as SettingsKey)}
+          overriddenLabel={t('heightOverridden' as SettingsKey)}
+          resetLabel={t('heightReset' as SettingsKey)}
+          onCommit={next => { void setAutoExpandSetting(MAX_EXPANDED_ROWS_FIELD, next) }}
+        />
+        <NumberRow
+          title={t('batchTitle' as SettingsKey)}
+          fieldId={`${sectionId}-batch-size`}
+          description={t('batchDesc' as SettingsKey)}
+          value={settings.collapseBatchSize}
+          defaultValue={DEFAULT_COLLAPSE_BATCH_SIZE}
+          notNumberLabel={t('heightPercentNotNumber' as SettingsKey)}
+          negativeLabel={t('heightPercentNegative' as SettingsKey)}
+          overriddenLabel={t('heightOverridden' as SettingsKey)}
+          resetLabel={t('heightReset' as SettingsKey)}
+          onCommit={next => { void setAutoExpandSetting(COLLAPSE_BATCH_SIZE_FIELD, next) }}
+        />
+        <SwitchRow
+          title={t('offscreenTitle' as SettingsKey)}
+          description={t('offscreenDesc' as SettingsKey)}
+          checked={state.offscreenSkip.checked}
+          onChange={next => { void setAutoExpandSetting(OFFSCREEN_SKIP_FIELD, next) }}
         />
       </Section>
     </div>
