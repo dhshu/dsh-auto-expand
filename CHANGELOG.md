@@ -4,6 +4,20 @@
 （兼容范围只由 `package.json` 的 `engines.dsh` 表达）。历史版本号与 DSH 版本
 形式上相似只是巧合，二者没有对齐关系。详见 README 的「版本策略」。
 
+## [0.4.3] — 2026-12-15
+
+### 🔧 维护
+
+- **跟进 DSH `0.3.0-rc.2`**：上游没有实质变更，**未改动任何代码**。逐文件比对
+  31 个克隆来源，`pnpm drift` 为 0（`ui-chat` 仅 `conversation-nodes/tool.ts`
+  两处文档链接改名，不在克隆清单里；`ui-primitives` 的 `lib/client.js` 与
+  `DisclosureRow.d.ts` 逐字节一致）。
+- **开发基线对齐到 `0.3.0-rc.2`**：`devDependencies` 的 10 个官方包与
+  `spec/upstream.json` 的记录版本同步；`engines.dsh` 仍是
+  `>=0.3.0-rc.1 <0.3.1`，rc.1 与 rc.2 都能装。
+- **`@deepseek-ai/schemastery` `~3.19.0` → `~3.20.0`**：rc.2 宿主自带 3.20.0，
+  旧约束会在 profile 里再装一份 3.19.0，同一进程出现两个 schemastery 实例。
+
 ## [0.4.2] — 2026-12-14
 
 ### 🐛 修复
