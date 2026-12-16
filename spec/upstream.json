@@ -1,16 +1,16 @@
 {
   "$comment": "由 `pnpm drift:record` 生成。记录每个克隆文件在上游 checkout 里的内容哈希。",
-  "commit": "dsh-v0.3.0-rc.2",
-  "generatedAt": "2026-12-15T00:27:06.419Z",
+  "commit": "dsh-v0.3.0-rc.3",
+  "generatedAt": "2026-12-16T09:21:02.694Z",
   "packages": {
     "@deepseek-ai/dsh-client-ui-chat": {
-      "version": "0.3.0-rc.2",
-      "recorded": "0.3.0-rc.2",
+      "version": "0.3.0-rc.3",
+      "recorded": "0.3.0-rc.3",
       "sourceRoot": "packages/client/ui-chat/src/client"
     },
     "@deepseek-ai/dsh-client-ui-conversation": {
-      "version": "0.3.0-rc.2",
-      "recorded": "0.3.0-rc.2",
+      "version": "0.3.0-rc.3",
+      "recorded": "0.3.0-rc.3",
       "sourceRoot": "packages/client/ui-conversation/src/client"
     }
   },

@@ -287,10 +287,10 @@ DSH 默认把工作过程折叠成三层：
 
 ## 目标版本
 
-- DSH `0.3.0-rc.1` ~ `0.3.0-rc.2`（`engines.dsh` 为 `>=0.3.0-rc.1 <0.3.1`）
-- 源码的开发与测试基线是 `0.3.0-rc.2`（`devDependencies` 固定该版本），
-  React 19 与 `@deepseek-ai/cordis` 4.2 也跟随该版本。rc.1 与 rc.2 的上游
-  客户端源码逐字节一致，因此同一份克隆同时适配两者。
+- DSH `0.3.0-rc.1` ~ `0.3.0-rc.3`（`engines.dsh` 为 `>=0.3.0-rc.1 <0.3.1`）
+- 源码的开发与测试基线是 `0.3.0-rc.3`（`devDependencies` 固定该版本），
+  React 19 与 `@deepseek-ai/cordis` 4.2 也跟随该版本。rc.1 / rc.2 / rc.3 的上游
+  客户端源码逐字节一致，因此同一份克隆同时适配三者。
 - 0.3.0 起客户端包把浏览器侧入口拆到 `/client` 子路径
   （`@deepseek-ai/dsh-client-ui-primitives/client` 等），本插件的 import 与
   `declare module` 增强都指向该子路径。

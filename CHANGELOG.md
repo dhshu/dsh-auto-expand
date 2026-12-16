@@ -4,6 +4,27 @@
 （兼容范围只由 `package.json` 的 `engines.dsh` 表达）。历史版本号与 DSH 版本
 形式上相似只是巧合，二者没有对齐关系。详见 README 的「版本策略」。
 
+## [0.4.4] — 2026-12-16
+
+### 🔧 维护
+
+- **跟进 DSH `0.3.0-rc.3`**：上游没有实质变更，**未改动任何代码**。`pnpm drift`
+  31 个来源 0 漂移；8 个 peer 客户端包（`ui-chat`、`ui-conversation`、`locale`、
+  `store`、`ui-primitives`、`ui-slots`、`ui-renderer`、`ui-session`）加上
+  `api-session-controller`、`util-workspace-path`、`cordis`、`schemastery` 的源码
+  逐字节一致，只有 `package.json` 的版本号与依赖引用随发布号更新。
+- **开发基线对齐到 `0.3.0-rc.3`**：`devDependencies` 里的 11 个官方包与
+  `spec/upstream.json` 的记录版本同步（`cordis` 4.2.0 → 4.2.1）；`engines.dsh`
+  仍是 `>=0.3.0-rc.1 <0.3.1`，rc.1 / rc.2 / rc.3 都能装。
+- **`@deepseek-ai/schemastery` `~3.20.0` → `~3.20.1`**：rc.3 的 `dsh-settings`
+  把 peer 要求提到 `~3.20.1`，旧约束在重新解析时会停在 3.20.0，`pnpm peers check`
+  报 unmet peer。3.20.0 与 3.20.1 的源码逐字节一致，这次提升只是让版本声明与
+  rc.3 生态对齐（Host 半边按设计保持 external，schema 始终由 Host 自己那份解析）。
+
+> rc.3 的实际变化都在本插件表面之外：新增 `dsh-tool-registry-native`（Chat
+> 预设的工具白名单）与 `dsh-working-directory-context`（工作目录注入），
+> Computer Use 在 macOS / Windows 上默认开启。
+
 ## [0.4.3] — 2026-12-15
 
 ### 🔧 维护
